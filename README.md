@@ -57,3 +57,33 @@ Angular CLI does not come with an end-to-end testing framework by default. You c
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+## CI/CD Deploy to Two EC2 Instances
+
+This repo includes a GitHub Actions workflow at `.github/workflows/deploy-ec2.yml`.
+
+### What it does
+
+- Builds the Angular app on pushes to `main` (or manual `workflow_dispatch`).
+- Uploads the build output as an artifact.
+- Deploys the same artifact to two EC2 instances over SSH using a matrix strategy.
+- Syncs to `~/deploy-staging/app` first, then publishes to Nginx web root with `sudo rsync`.
+- Optionally runs one shared restart command after deploy.
+
+### Required GitHub secrets
+
+Create the following repository secrets:
+
+- `EC2_HOST_1` and `EC2_HOST_2`: Public DNS or IP of each EC2 instance.
+- `EC2_SSH_PRIVATE_KEY`: Private SSH key (PEM content) valid for both instances.
+- `EC2_SSH_USER`: SSH user (for Amazon Linux 2 this is typically `ec2-user`).
+- `EC2_SSH_PORT` (optional): SSH port. Defaults to `22` if blank.
+- `EC2_DEPLOY_PATH` (optional): Absolute web root path. Defaults to `/usr/share/nginx/html` if blank.
+- `EC2_RESTART_COMMAND` (optional): Post-deploy command (for example `sudo systemctl reload nginx`).
+
+### EC2 prerequisites
+
+- SSH access must be allowed from GitHub Actions runners (check Security Group inbound rules).
+- The SSH user must be allowed to run `sudo rsync` (and optional restart command) without interactive prompts.
+- `rsync` should be installed on the instance.
+- Recommended: output your Terraform instance public IP/DNS values and store them as `EC2_HOST_1` and `EC2_HOST_2` secrets.
