@@ -113,6 +113,14 @@ jobs:
           mkdir -p deploy-package
           cp -R "${SOURCE_DIR}/." deploy-package/
 
+          # Add an explicit release marker to verify what version is publicly served.
+          {
+            echo "commit=${GITHUB_SHA}"
+            echo "run=${GITHUB_RUN_ID}"
+            echo "attempt=${GITHUB_RUN_ATTEMPT}"
+            echo "built_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } > deploy-package/version.txt
+
       - name: Upload deploy artifact
         uses: actions/upload-artifact@v4
         with:
@@ -256,12 +264,19 @@ jobs:
       - name: Verify public HTTP response (instance 1)
         env:
           HOST: ${{ steps.sshcfg_1.outputs.host }}
+          PUBLIC_APP_URL: ${{ secrets.PUBLIC_APP_URL }}
         shell: bash
         run: |
           set -euo pipefail
-          URL="http://${HOST}/index.html?deploy_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          echo "Checking ${URL}"
-          curl -fsSL -H "Cache-Control: no-cache" "${URL}" | sha256sum
+          BASE_URL="${PUBLIC_APP_URL:-http://${HOST}}"
+          INDEX_URL="${BASE_URL}/index.html?deploy_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          VERSION_URL="${BASE_URL}/version.txt?deploy_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "Checking ${INDEX_URL}"
+          curl -fsSL -H "Cache-Control: no-cache" "${INDEX_URL}" | sha256sum
+          echo "Checking ${VERSION_URL}"
+          VERSION_BODY="$(curl -fsSL -H "Cache-Control: no-cache" "${VERSION_URL}")"
+          echo "${VERSION_BODY}"
+          echo "${VERSION_BODY}" | grep -F "commit=${GITHUB_SHA}"
 
   deploy_ec2_2:
     runs-on: ubuntu-latest
@@ -400,9 +415,16 @@ jobs:
       - name: Verify public HTTP response (instance 2)
         env:
           HOST: ${{ steps.sshcfg_2.outputs.host }}
+          PUBLIC_APP_URL: ${{ secrets.PUBLIC_APP_URL }}
         shell: bash
         run: |
           set -euo pipefail
-          URL="http://marmil-public-alb-219774433.us-west-2.elb.amazonaws.com/index.html"
-          echo "Checking ${URL}"
-          curl -fsSL -H "Cache-Control: no-cache" "${URL}" | sha256sum
+          BASE_URL="${PUBLIC_APP_URL:-http://${HOST}}"
+          INDEX_URL="${BASE_URL}/index.html?deploy_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          VERSION_URL="${BASE_URL}/version.txt?deploy_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "Checking ${INDEX_URL}"
+          curl -fsSL -H "Cache-Control: no-cache" "${INDEX_URL}" | sha256sum
+          echo "Checking ${VERSION_URL}"
+          VERSION_BODY="$(curl -fsSL -H "Cache-Control: no-cache" "${VERSION_URL}")"
+          echo "${VERSION_BODY}"
+          echo "${VERSION_BODY}" | grep -F "commit=${GITHUB_SHA}"
