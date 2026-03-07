@@ -239,6 +239,30 @@ jobs:
             ssh -p "${PORT_VALUE}" "${USER}@${HOST}" "${RESTART_COMMAND}"
           fi
 
+      - name: Verify deployed file on server (instance 1)
+        env:
+          HOST: ${{ steps.sshcfg_1.outputs.host }}
+          USER: ${{ steps.sshcfg_1.outputs.user }}
+          PORT: ${{ steps.sshcfg_1.outputs.port }}
+          DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PORT_VALUE="${PORT:-22}"
+          DEPLOY_PATH_VALUE="${DEPLOY_PATH:-/usr/share/nginx/html}"
+          ssh -p "${PORT_VALUE}" "${USER}@${HOST}" \
+            "sudo test -f '${DEPLOY_PATH_VALUE}/index.html' && sudo ls -l '${DEPLOY_PATH_VALUE}/index.html' && sudo sha256sum '${DEPLOY_PATH_VALUE}/index.html'"
+
+      - name: Verify public HTTP response (instance 1)
+        env:
+          HOST: ${{ steps.sshcfg_1.outputs.host }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="http://${HOST}/index.html?deploy_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "Checking ${URL}"
+          curl -fsSL -H "Cache-Control: no-cache" "${URL}" | sha256sum
+
   deploy_ec2_2:
     runs-on: ubuntu-latest
     needs: build
@@ -358,3 +382,27 @@ jobs:
           if [ -n "${RESTART_COMMAND:-}" ]; then
             ssh -p "${PORT_VALUE}" "${USER}@${HOST}" "${RESTART_COMMAND}"
           fi
+
+      - name: Verify deployed file on server (instance 2)
+        env:
+          HOST: ${{ steps.sshcfg_2.outputs.host }}
+          USER: ${{ steps.sshcfg_2.outputs.user }}
+          PORT: ${{ steps.sshcfg_2.outputs.port }}
+          DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PORT_VALUE="${PORT:-22}"
+          DEPLOY_PATH_VALUE="${DEPLOY_PATH:-/usr/share/nginx/html}"
+          ssh -p "${PORT_VALUE}" "${USER}@${HOST}" \
+            "sudo test -f '${DEPLOY_PATH_VALUE}/index.html' && sudo ls -l '${DEPLOY_PATH_VALUE}/index.html' && sudo sha256sum '${DEPLOY_PATH_VALUE}/index.html'"
+
+      - name: Verify public HTTP response (instance 2)
+        env:
+          HOST: ${{ steps.sshcfg_2.outputs.host }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="http://${HOST}/index.html?deploy_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "Checking ${URL}"
+          curl -fsSL -H "Cache-Control: no-cache" "${URL}" | sha256sum
