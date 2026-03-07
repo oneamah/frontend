@@ -17,18 +17,66 @@ jobs:
       - name: Start ssh-agent and add key
         uses: webfactory/ssh-agent@v0.9.0
         with:
-          ssh-private-key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+          ssh-private-key: ${{ secrets.EC2_SSH_PRIVATE_KEY_1 || secrets.EC2_SSH_PRIVATE_KEY }}
+
+      - name: Normalize SSH settings (test instance 1)
+        id: sshcfg_test_1
+        env:
+          RAW_HOST: ${{ secrets.EC2_HOST_1 }}
+          RAW_USER: ${{ secrets.EC2_SSH_USER_1 || secrets.EC2_SSH_USER || secrets.EC2_USER_1 }}
+          RAW_PORT: ${{ secrets.EC2_SSH_PORT_1 || secrets.EC2_SSH_PORT || secrets.EC2_PORT_1 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          HOST="${RAW_HOST:-}"
+          HOST="${HOST//$'\r'/}"
+          HOST="${HOST//$'\n'/}"
+          HOST="${HOST#http://}"
+          HOST="${HOST#https://}"
+          HOST="${HOST%%/*}"
+          HOST="$(echo "${HOST}" | xargs)"
+
+          USER="${RAW_USER:-}"
+          USER="${USER//$'\r'/}"
+          USER="${USER//$'\n'/}"
+          USER="$(echo "${USER}" | xargs)"
+
+          PORT="${RAW_PORT:-22}"
+          PORT="${PORT//$'\r'/}"
+          PORT="${PORT//$'\n'/}"
+          PORT="$(echo "${PORT}" | xargs)"
+          if [ -z "${PORT}" ]; then
+            PORT="22"
+          fi
+
+          if [ -z "${HOST}" ] || [ -z "${USER}" ]; then
+            echo "::error::EC2 host/user secret is empty after normalization"
+            exit 1
+          fi
+          if ! [[ "${HOST}" =~ ^[A-Za-z0-9.-]+$ ]]; then
+            echo "::error::Invalid host value after normalization: '${HOST}'"
+            exit 1
+          fi
+          if ! [[ "${PORT}" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid SSH port: '${PORT}'"
+            exit 1
+          fi
+
+          echo "host=${HOST}" >> "$GITHUB_OUTPUT"
+          echo "user=${USER}" >> "$GITHUB_OUTPUT"
+          echo "port=${PORT}" >> "$GITHUB_OUTPUT"
 
       - name: Add host key
         run: |
           mkdir -p ~/.ssh
-          ssh-keyscan -H ${{ secrets.EC2_HOST_1 }} >> ~/.ssh/known_hosts
+          ssh-keyscan -H "${{ steps.sshcfg_test_1.outputs.host }}" >> ~/.ssh/known_hosts
 
       - name: SSH smoke test
         run: |
           ssh -o StrictHostKeyChecking=yes \
-            -p ${{ secrets.EC2_PORT_1 }} \
-            ${{ secrets.EC2_USER_1 }}@${{ secrets.EC2_HOST_1 }} \
+            -p "${{ steps.sshcfg_test_1.outputs.port }}" \
+            "${{ steps.sshcfg_test_1.outputs.user }}@${{ steps.sshcfg_test_1.outputs.host }}" \
             "echo SSH_OK"
   build:
     runs-on: ubuntu-latest
@@ -163,6 +211,9 @@ jobs:
           set -euo pipefail
           PORT_VALUE="${PORT:-22}"
 
+          # Ensure parent directories exist on remote before rsync upload.
+          ssh -p "${PORT_VALUE}" "${USER}@${HOST}" "mkdir -p ~/deploy-staging/app"
+
           rsync -avz --delete \
             -e "ssh -p ${PORT_VALUE}" \
             deploy-package/ \
@@ -279,6 +330,9 @@ jobs:
         run: |
           set -euo pipefail
           PORT_VALUE="${PORT:-22}"
+
+          # Ensure parent directories exist on remote before rsync upload.
+          ssh -p "${PORT_VALUE}" "${USER}@${HOST}" "mkdir -p ~/deploy-staging/app"
 
           rsync -avz --delete \
             -e "ssh -p ${PORT_VALUE}" \
