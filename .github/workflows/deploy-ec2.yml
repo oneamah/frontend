@@ -87,16 +87,64 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.EC2_SSH_PRIVATE_KEY_1 || secrets.EC2_SSH_PRIVATE_KEY }}
 
+      - name: Normalize SSH settings (instance 1)
+        id: sshcfg_1
+        env:
+          RAW_HOST: ${{ secrets.EC2_HOST_1 }}
+          RAW_USER: ${{ secrets.EC2_SSH_USER_1 || secrets.EC2_SSH_USER }}
+          RAW_PORT: ${{ secrets.EC2_SSH_PORT_1 || secrets.EC2_SSH_PORT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          HOST="${RAW_HOST:-}"
+          HOST="${HOST//$'\r'/}"
+          HOST="${HOST//$'\n'/}"
+          HOST="${HOST#http://}"
+          HOST="${HOST#https://}"
+          HOST="${HOST%%/*}"
+          HOST="$(echo "${HOST}" | xargs)"
+
+          USER="${RAW_USER:-}"
+          USER="${USER//$'\r'/}"
+          USER="${USER//$'\n'/}"
+          USER="$(echo "${USER}" | xargs)"
+
+          PORT="${RAW_PORT:-22}"
+          PORT="${PORT//$'\r'/}"
+          PORT="${PORT//$'\n'/}"
+          PORT="$(echo "${PORT}" | xargs)"
+          if [ -z "${PORT}" ]; then
+            PORT="22"
+          fi
+
+          if [ -z "${HOST}" ] || [ -z "${USER}" ]; then
+            echo "::error::EC2 host/user secret is empty after normalization"
+            exit 1
+          fi
+          if ! [[ "${HOST}" =~ ^[A-Za-z0-9.-]+$ ]]; then
+            echo "::error::Invalid host value after normalization: '${HOST}'"
+            exit 1
+          fi
+          if ! [[ "${PORT}" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid SSH port: '${PORT}'"
+            exit 1
+          fi
+
+          echo "host=${HOST}" >> "$GITHUB_OUTPUT"
+          echo "user=${USER}" >> "$GITHUB_OUTPUT"
+          echo "port=${PORT}" >> "$GITHUB_OUTPUT"
+
       - name: Trust instance host key (instance 1)
         run: |
           mkdir -p ~/.ssh
-          ssh-keyscan -H "${{ secrets.EC2_HOST_1 }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -H "${{ steps.sshcfg_1.outputs.host }}" >> ~/.ssh/known_hosts
 
       - name: Sync artifact to staging directory (instance 1)
         env:
-          HOST: ${{ secrets.EC2_HOST_1 }}
-          USER: ${{ secrets.EC2_SSH_USER_1 || secrets.EC2_SSH_USER }}
-          PORT: ${{ secrets.EC2_SSH_PORT_1 || secrets.EC2_SSH_PORT }}
+          HOST: ${{ steps.sshcfg_1.outputs.host }}
+          USER: ${{ steps.sshcfg_1.outputs.user }}
+          PORT: ${{ steps.sshcfg_1.outputs.port }}
         shell: bash
         run: |
           set -euo pipefail
@@ -107,9 +155,9 @@ jobs:
 
       - name: Sync artifact to staging directory (instance 1)
         env:
-          HOST: ${{ secrets.EC2_HOST_1 }}
-          USER: ${{ secrets.EC2_SSH_USER_1 || secrets.EC2_SSH_USER }}
-          PORT: ${{ secrets.EC2_SSH_PORT_1 || secrets.EC2_SSH_PORT }}
+          HOST: ${{ steps.sshcfg_1.outputs.host }}
+          USER: ${{ steps.sshcfg_1.outputs.user }}
+          PORT: ${{ steps.sshcfg_1.outputs.port }}
         shell: bash
         run: |
           set -euo pipefail
@@ -122,9 +170,9 @@ jobs:
 
       - name: Publish to web root and optionally restart (instance 1)
         env:
-          HOST: ${{ secrets.EC2_HOST_1 }}
-          USER: ${{ secrets.EC2_SSH_USER_1 || secrets.EC2_SSH_USER }}
-          PORT: ${{ secrets.EC2_SSH_PORT_1 || secrets.EC2_SSH_PORT }}
+          HOST: ${{ steps.sshcfg_1.outputs.host }}
+          USER: ${{ steps.sshcfg_1.outputs.user }}
+          PORT: ${{ steps.sshcfg_1.outputs.port }}
           DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
           RESTART_COMMAND: ${{ secrets.EC2_RESTART_COMMAND }}
         shell: bash
@@ -156,16 +204,64 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.EC2_SSH_PRIVATE_KEY_2 || secrets.EC2_SSH_PRIVATE_KEY }}
 
+      - name: Normalize SSH settings (instance 2)
+        id: sshcfg_2
+        env:
+          RAW_HOST: ${{ secrets.EC2_HOST_2 }}
+          RAW_USER: ${{ secrets.EC2_SSH_USER_2 || secrets.EC2_SSH_USER }}
+          RAW_PORT: ${{ secrets.EC2_SSH_PORT_2 || secrets.EC2_SSH_PORT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          HOST="${RAW_HOST:-}"
+          HOST="${HOST//$'\r'/}"
+          HOST="${HOST//$'\n'/}"
+          HOST="${HOST#http://}"
+          HOST="${HOST#https://}"
+          HOST="${HOST%%/*}"
+          HOST="$(echo "${HOST}" | xargs)"
+
+          USER="${RAW_USER:-}"
+          USER="${USER//$'\r'/}"
+          USER="${USER//$'\n'/}"
+          USER="$(echo "${USER}" | xargs)"
+
+          PORT="${RAW_PORT:-22}"
+          PORT="${PORT//$'\r'/}"
+          PORT="${PORT//$'\n'/}"
+          PORT="$(echo "${PORT}" | xargs)"
+          if [ -z "${PORT}" ]; then
+            PORT="22"
+          fi
+
+          if [ -z "${HOST}" ] || [ -z "${USER}" ]; then
+            echo "::error::EC2 host/user secret is empty after normalization"
+            exit 1
+          fi
+          if ! [[ "${HOST}" =~ ^[A-Za-z0-9.-]+$ ]]; then
+            echo "::error::Invalid host value after normalization: '${HOST}'"
+            exit 1
+          fi
+          if ! [[ "${PORT}" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid SSH port: '${PORT}'"
+            exit 1
+          fi
+
+          echo "host=${HOST}" >> "$GITHUB_OUTPUT"
+          echo "user=${USER}" >> "$GITHUB_OUTPUT"
+          echo "port=${PORT}" >> "$GITHUB_OUTPUT"
+
       - name: Trust instance host key (instance 2)
         run: |
           mkdir -p ~/.ssh
-          ssh-keyscan -H "${{ secrets.EC2_HOST_2 }}" >> ~/.ssh/known_hosts
+          ssh-keyscan -H "${{ steps.sshcfg_2.outputs.host }}" >> ~/.ssh/known_hosts
 
       - name: Sync artifact to staging directory (instance 2)
         env:
-          HOST: ${{ secrets.EC2_HOST_2 }}
-          USER: ${{ secrets.EC2_SSH_USER_2 || secrets.EC2_SSH_USER }}
-          PORT: ${{ secrets.EC2_SSH_PORT_2 || secrets.EC2_SSH_PORT }}
+          HOST: ${{ steps.sshcfg_2.outputs.host }}
+          USER: ${{ steps.sshcfg_2.outputs.user }}
+          PORT: ${{ steps.sshcfg_2.outputs.port }}
         shell: bash
         run: |
           set -euo pipefail
@@ -176,9 +272,9 @@ jobs:
 
       - name: Sync artifact to staging directory (instance 2)
         env:
-          HOST: ${{ secrets.EC2_HOST_2 }}
-          USER: ${{ secrets.EC2_SSH_USER_2 || secrets.EC2_SSH_USER }}
-          PORT: ${{ secrets.EC2_SSH_PORT_2 || secrets.EC2_SSH_PORT }}
+          HOST: ${{ steps.sshcfg_2.outputs.host }}
+          USER: ${{ steps.sshcfg_2.outputs.user }}
+          PORT: ${{ steps.sshcfg_2.outputs.port }}
         shell: bash
         run: |
           set -euo pipefail
@@ -191,9 +287,9 @@ jobs:
 
       - name: Publish to web root and optionally restart (instance 2)
         env:
-          HOST: ${{ secrets.EC2_HOST_2 }}
-          USER: ${{ secrets.EC2_SSH_USER_2 || secrets.EC2_SSH_USER }}
-          PORT: ${{ secrets.EC2_SSH_PORT_2 || secrets.EC2_SSH_PORT }}
+          HOST: ${{ steps.sshcfg_2.outputs.host }}
+          USER: ${{ steps.sshcfg_2.outputs.user }}
+          PORT: ${{ steps.sshcfg_2.outputs.port }}
           DEPLOY_PATH: ${{ secrets.EC2_DEPLOY_PATH }}
           RESTART_COMMAND: ${{ secrets.EC2_RESTART_COMMAND }}
         shell: bash
