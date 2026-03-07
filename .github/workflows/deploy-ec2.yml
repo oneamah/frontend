@@ -403,6 +403,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          URL="http://${HOST}/index.html?deploy_run=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          URL="http://marmil-public-alb-219774433.us-west-2.elb.amazonaws.com/index.html"
           echo "Checking ${URL}"
           curl -fsSL -H "Cache-Control: no-cache" "${URL}" | sha256sum
